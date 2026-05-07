@@ -153,6 +153,28 @@ _BLOCKED_CATEGORIES = [
 # Gumtree-owned numbers injected site-wide (not seller phones)
 _GUMTREE_NUMBERS = {"+27756035177", "27756035177", "0870220222", "+27870220222"}
 
+# Known-bad phones: toll-free/service numbers that are never owner phones.
+# Loaded from data/known_bad_phones.json — add entries there, not here.
+_BAD_PHONES_FILE = Path(__file__).parent.parent / "data" / "known_bad_phones.json"
+try:
+    _bad_phones_cfg = json.loads(_BAD_PHONES_FILE.read_text())
+    _BAD_PHONE_PREFIXES: tuple[str, ...] = tuple(_bad_phones_cfg.get("prefixes", []))
+    _BAD_PHONE_EXACT: set[str] = set(_bad_phones_cfg.get("exact", []))
+except Exception:
+    _BAD_PHONE_PREFIXES = ()
+    _BAD_PHONE_EXACT = set()
+
+
+def is_bad_phone(phone: str | None) -> bool:
+    """Return True if the phone is a toll-free/service number, not an owner phone."""
+    if not phone:
+        return False
+    normalised = phone.replace(" ", "").replace("-", "")
+    if normalised in _BAD_PHONE_EXACT:
+        return True
+    return any(normalised.startswith(p) for p in _BAD_PHONE_PREFIXES)
+
+
 PHONE_RE = re.compile(r"(?:\+27|27|0)[6-8]\d[\s\-]?\d{3}[\s\-]?\d{4}")
 
 GUMTREE_BASE = "https://www.gumtree.co.za"
@@ -812,6 +834,10 @@ def run_gumtree(args: argparse.Namespace, _client: httpx.Client) -> list[dict]:
 
         lead = parse_ad_page_scrapling(ad_page, ad_url)
         if not lead:
+            continue
+
+        if is_bad_phone(lead.get("phone")):
+            log.info("  [blocked] bad phone %s — dropped (%s)", lead.get("phone"), ad_url[:80])
             continue
 
         if lead.get("phone"):

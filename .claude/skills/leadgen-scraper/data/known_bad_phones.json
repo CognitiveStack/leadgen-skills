@@ -1,0 +1,11 @@
+{
+  "_comment": "Known-bad phone numbers blocked at scrape time. Prefixes block entire ranges (toll-free/service lines). Exact blocks specific numbers confirmed as company/CS lines, not owner phones.",
+  "prefixes": [
+    "27800", "27860", "27861", "27871",
+    "0800",  "0860",  "0861",  "0871"
+  ],
+  "exact": [
+    "+27800132323",
+    "+27861333736"
+  ]
+}
